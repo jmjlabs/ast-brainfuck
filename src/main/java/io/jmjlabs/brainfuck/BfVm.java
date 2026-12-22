@@ -73,6 +73,14 @@ public final class BfVm {
                         tape[dp] = 0;
                     }
                 }
+                case MUL_ADD_KEEP -> {
+                    int val = tape[dp] & 0xFF;
+                    if (val != 0) {
+                        int dst = dp + ins.arg1();
+                        checkPointer(dst);
+                        tape[dst] = (byte) ((tape[dst] & 0xFF) + (val * ins.arg2()));
+                    }
+                }
                 case JMP_ZERO -> {
                     if ((tape[dp] & 0xFF) == 0) {
                         ip = ins.arg1();

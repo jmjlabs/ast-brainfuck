@@ -14,7 +14,8 @@ public record BfInstruction(
         JMP_NONZERO,
         CLEAR,
         SCAN,
-        MUL_ADD
+        MUL_ADD,
+        MUL_ADD_KEEP
     }
 
     @Override
@@ -29,6 +30,7 @@ public record BfInstruction(
             case CLEAR -> "CLEAR      (tape[dp] = 0)";
             case SCAN -> "SCAN       stride=" + arg1;
             case MUL_ADD -> "MUL_ADD    dp[" + (arg1 >= 0 ? "+" + arg1 : arg1) + "] += dp[0] * " + arg2 + "; dp[0]=0";
+            case MUL_ADD_KEEP -> "MUL_KEEP   dp[" + (arg1 >= 0 ? "+" + arg1 : arg1) + "] += dp[0] * " + arg2;
         };
     }
 }

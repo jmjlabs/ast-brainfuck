@@ -5,6 +5,8 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 public final class BfCompiler {
     private BfCompiler() {}
@@ -143,31 +145,13 @@ public final class BfCompiler {
                 continue;
             }
 
-            // 3. Single-target MUL_ADD idiom:
-            //    [ ADD(-1), MOVE(off), ADD(factor), MOVE(-off) ]
-            // or [ MOVE(off), ADD(factor), MOVE(-off), ADD(-1) ]
-            if (i + 5 < in.size()
-                    && in.get(i).op() == Op.JMP_ZERO
-                    && in.get(i + 5).op() == Op.JMP_NONZERO) {
-                BfInstruction a = in.get(i + 1);
-                BfInstruction b = in.get(i + 2);
-                BfInstruction c = in.get(i + 3);
-                BfInstruction d = in.get(i + 4);
-
-                if (a.op() == Op.ADD && a.arg1() == -1
-                        && b.op() == Op.MOVE && b.arg1() != 0
-                        && c.op() == Op.ADD
-                        && d.op() == Op.MOVE && d.arg1() == -b.arg1()) {
-                    out.add(new BfInstruction(Op.MUL_ADD, b.arg1(), c.arg1()));
-                    i += 6;
-                    continue;
-                }
-                if (a.op() == Op.MOVE && a.arg1() != 0
-                        && b.op() == Op.ADD
-                        && c.op() == Op.MOVE && c.arg1() == -a.arg1()
-                        && d.op() == Op.ADD && d.arg1() == -1) {
-                    out.add(new BfInstruction(Op.MUL_ADD, a.arg1(), b.arg1()));
-                    i += 6;
+            // 3. Single- and multi-target MUL_ADD idiom:
+            //    Innermost [ ... ] containing only ADD/MOVE with net pointer delta 0 and dp[0] delta -1.
+            if (in.get(i).op() == Op.JMP_ZERO) {
+                int closeIdx = findSimpleMulAddLoopEnd(in, i);
+                if (closeIdx > i) {
+                    emitMulAddLoop(in, i + 1, closeIdx, out);
+                    i = closeIdx + 1;
                     continue;
                 }
             }
@@ -176,6 +160,59 @@ public final class BfCompiler {
             i++;
         }
         return out;
+    }
+
+    private static int findSimpleMulAddLoopEnd(List<BfInstruction> in, int openIdx) {
+        int offset = 0;
+        int selfDelta = 0;
+        for (int j = openIdx + 1; j < in.size(); j++) {
+            BfInstruction ins = in.get(j);
+            switch (ins.op()) {
+                case ADD -> {
+                    if (offset == 0) {
+                        selfDelta += ins.arg1();
+                    }
+                }
+                case MOVE -> offset += ins.arg1();
+                case JMP_NONZERO -> {
+                    return (offset == 0 && (selfDelta & 0xFF) == 255) ? j : -1;
+                }
+                default -> {
+                    return -1;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static void emitMulAddLoop(
+            List<BfInstruction> in,
+            int start,
+            int end,
+            List<BfInstruction> out
+    ) {
+        Map<Integer, Integer> deltas = new TreeMap<>();
+        int offset = 0;
+        for (int j = start; j < end; j++) {
+            BfInstruction ins = in.get(j);
+            if (ins.op() == Op.MOVE) {
+                offset += ins.arg1();
+            } else if (ins.op() == Op.ADD && offset != 0) {
+                deltas.merge(offset, ins.arg1(), Integer::sum);
+            }
+        }
+        List<Map.Entry<Integer, Integer>> targets = deltas.entrySet().stream()
+                .filter(e -> (e.getValue() & 0xFF) != 0)
+                .toList();
+        if (targets.isEmpty()) {
+            out.add(new BfInstruction(Op.CLEAR, 0, 0));
+            return;
+        }
+        for (int idx = 0; idx < targets.size(); idx++) {
+            Map.Entry<Integer, Integer> entry = targets.get(idx);
+            Op op = (idx == targets.size() - 1) ? Op.MUL_ADD : Op.MUL_ADD_KEEP;
+            out.add(new BfInstruction(op, entry.getKey(), entry.getValue()));
+        }
     }
 
     private static List<BfInstruction> linkJumps(List<BfInstruction> unlinked) {
@@ -215,6 +252,9 @@ public final class BfCompiler {
                 case MUL_ADD -> sb.append(pad).append("if (tape[dp] != 0) { tape[dp + (").append(ins.arg1())
                         .append(")] = (uint8_t)(tape[dp + (").append(ins.arg1()).append(")] + tape[dp] * (")
                         .append(ins.arg2()).append(")); tape[dp] = 0; }\n");
+                case MUL_ADD_KEEP -> sb.append(pad).append("if (tape[dp] != 0) { tape[dp + (").append(ins.arg1())
+                        .append(")] = (uint8_t)(tape[dp + (").append(ins.arg1()).append(")] + tape[dp] * (")
+                        .append(ins.arg2()).append(")); }\n");
                 case JMP_ZERO -> {
                     sb.append(pad).append("while (tape[dp] != 0) {\n");
                     indent++;
