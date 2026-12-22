@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ast-brainfuck — Optimizing IR Compiler, C Transpiler &amp; Tape VM | @jmjlabs</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div>
+      <div class="eyebrow">@jmjlabs // Category 2 — Parsers &amp; Compilers (Java 25 + TeaVM)</div>
+      <h1>ast-brainfuck</h1>
+      <p class="subtitle">Optimizing Brainfuck IR compiler (RLE contraction, <code>CLEAR</code>, <code>SCAN</code>, and <code>MUL_ADD</code> loop-idiom folding), ANSI C transpiler, and 30,000-cell tape VM in TeaVM Java.</p>
+    </div>
+    <div id="wasmStatus" class="runtime-badge">Booting TeaVM Java Runtime...</div>
+  </header>
+
+  <main class="grid-layout">
+    <section class="panel">
+      <div class="panel-title">
+        <span>Brainfuck Program &amp; Optimizer</span>
+        <span>Peephole IR</span>
+      </div>
+
+      <div class="preset-bar">
+        <button type="button" data-preset="hello">Hello World!</button>
+        <button type="button" data-preset="echo">Stdin Cat Loop (,[.,])</button>
+        <button type="button" data-preset="mul">MUL_ADDAscii 'A' (65)</button>
+        <button type="button" data-preset="ascii">Printable ASCII Table</button>
+      </div>
+
+      <div class="inline-fields">
+        <div class="field-group">
+          <label for="optFlag">Compiler Optimization Level</label>
+          <select id="optFlag">
+            <option value="true" selected>-O2 (RLE + CLEAR / SCAN / MUL_ADD)</option>
+            <option value="false">-O0 (Unoptimized Raw Instructions)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="viewMode">Output Inspector</label>
+          <select id="viewMode">
+            <option value="run" selected>Stdout + Tape Cells + IR Preview</option>
+            <option value="ir">Full Lowered IR Disassembly</option>
+            <option value="c">Transpiled ANSI C Source (--emit-c)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="bfInput">Brainfuck Source</label>
+        <textarea id="bfInput" style="min-height: 145px;">++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.</textarea>
+      </div>
+
+      <div class="field-group">
+        <label for="stdinInput">Program Stdin Stream (Consumed by ',' Command)</label>
+        <input id="stdinInput" type="text" value="Hello @jmjlabs!" />
+      </div>
+
+      <button id="runBtn" type="button" class="btn-primary">Compile &amp; Execute on 30,000-Cell Tape</button>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <span>Tape VM Execution &amp; IR / C Codegen</span>
+        <span id="stepBadge">Idle</span>
+      </div>
+
+      <div id="terminalOut" class="terminal-box">Waiting for TeaVM AOT Java runtime...</div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Raw Commands</div>
+          <div id="mRaw" class="metric-val">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Lowered IR Ops</div>
+          <div id="mIR" class="metric-val">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">VM Steps Run</div>
+          <div id="mSteps" class="metric-val">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Final DP</div>
+          <div id="mDP" class="metric-val">0</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Jinto Josan — Independent Solution Architect &amp; Systems Engineer</span>
+    <span><a href="https://github.com/jmjlabs/ast-brainfuck">github.com/jmjlabs/ast-brainfuck</a> &middot; <a href="https://jinto-josan.github.io">jinto-josan.github.io</a></span>
+  </footer>
+
+  <script src="./teavm.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
