@@ -198,7 +198,7 @@ public final class BfCompiler {
             if (ins.op() == Op.MOVE) {
                 offset += ins.arg1();
             } else if (ins.op() == Op.ADD && offset != 0) {
-                deltas.merge(offset, ins.arg1(), Integer::sum);
+                deltas.merge(offset, ins.arg1(), (a, b) -> a + b);
             }
         }
         List<Map.Entry<Integer, Integer>> targets = deltas.entrySet().stream()
